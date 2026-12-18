@@ -103,8 +103,8 @@ export default function LoginPage() {
             )}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? 'Signing in...' : 'Sign In'}
+          <Button type="submit" className="w-full" loading={isSubmitting} loadingText="Signing in...">
+            Sign In
           </Button>
         </form>
 

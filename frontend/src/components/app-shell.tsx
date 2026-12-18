@@ -260,18 +260,33 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Main Content */}
       <div className="flex flex-1 flex-col pb-24 md:pb-0">
         {/* Mobile Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-3 backdrop-blur-sm md:hidden">
-          <Link href="/dashboard" className="flex items-center gap-2 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-surface/95 px-4 py-3 backdrop-blur-sm md:hidden">
+          <div className="flex items-center gap-2 min-w-0">
+            <Link href="/dashboard" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <Wallet className="h-4 w-4" />
-            </div>
+            </Link>
             <div className="min-w-0">
-              <span className="block truncate text-sm font-bold">
-                {activeFamily ? activeFamily.name : 'Family Expense'}
-              </span>
+              {families.length > 1 ? (
+                <select
+                  aria-label="Switch active family"
+                  value={activeFamily?.id ?? ''}
+                  onChange={(e) => setActiveFamilyId(e.target.value)}
+                  className="max-w-[140px] truncate bg-transparent text-sm font-bold text-foreground focus:outline-none"
+                >
+                  {families.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Link href="/dashboard" className="block truncate text-sm font-bold">
+                  {activeFamily ? activeFamily.name : 'Family Expense'}
+                </Link>
+              )}
               <span className="block truncate text-[10px] text-muted">{user.fullName}</span>
             </div>
-          </Link>
+          </div>
           <div className="flex items-center gap-1">
             <button
               type="button"

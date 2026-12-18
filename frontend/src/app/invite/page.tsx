@@ -139,7 +139,12 @@ function InviteContent() {
           ) : (
             preview.status === 'PENDING' && (
               <div className="flex gap-2 pt-2">
-                <Button className="flex-1" disabled={busy} onClick={() => void respond('accept')}>
+                <Button
+                  className="flex-1"
+                  loading={busy}
+                  loadingText="Joining..."
+                  onClick={() => void respond('accept')}
+                >
                   Accept & Join
                 </Button>
                 <Button

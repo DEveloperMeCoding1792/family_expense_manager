@@ -6,7 +6,13 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { AlertBanner, Badge, Button, Card, Skeleton } from '@/components/ui/primitives';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  CardListSkeleton,
+} from '@/components/ui/primitives';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { formatInr, formatShortDate } from '@/lib/format';
@@ -21,6 +27,8 @@ export default function TransactionDetailPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [openingReceipt, setOpeningReceipt] = useState(false);
 
   const { data: tx, isLoading } = useQuery({
     queryKey: ['transaction', familyId, params.id],
@@ -29,11 +37,11 @@ export default function TransactionDetailPage() {
   });
 
   const canModify =
-    Boolean(tx) &&
-    (activeFamily?.myRole === 'ADMIN' || tx?.createdByUserId === user?.id);
+    Boolean(tx) && (activeFamily?.myRole === 'ADMIN' || tx?.createdByUserId === user?.id);
 
   const handleOpenReceipt = async () => {
     if (!familyId || !tx) return;
+    setOpeningReceipt(true);
     setError(null);
     try {
       const res = await apiRequest<{ signedUrl: string }>(
@@ -42,11 +50,15 @@ export default function TransactionDetailPage() {
       window.open(res.signedUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to open receipt');
+    } finally {
+      setOpeningReceipt(false);
     }
   };
 
   const handleDelete = async () => {
     if (!familyId || !tx) return;
+    setDeleting(true);
+    setError(null);
     try {
       await apiRequest(`/families/${familyId}/transactions/${tx.id}`, { method: 'DELETE' });
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
@@ -54,13 +66,15 @@ export default function TransactionDetailPage() {
       router.push('/transactions');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed');
+    } finally {
+      setDeleting(false);
     }
   };
 
   return (
     <AppShell>
       {isLoading ? (
-        <Skeleton className="h-64" />
+        <CardListSkeleton count={2} />
       ) : !tx ? (
         <AlertBanner tone="error" message="Transaction not found or permission denied." />
       ) : (
@@ -75,7 +89,9 @@ export default function TransactionDetailPage() {
               <h1 className="mt-2 text-2xl font-bold">{tx.description}</h1>
               <p className="text-sm text-muted">{formatShortDate(tx.expenseDate)}</p>
             </div>
-            <p className="text-2xl font-bold text-primary">{formatInr(tx.amount)}</p>
+            <p className="tabular-nums text-2xl font-bold text-primary">
+              {formatInr(tx.amount)}
+            </p>
           </div>
 
           {error && <AlertBanner tone="error" message={error} />}
@@ -109,7 +125,9 @@ export default function TransactionDetailPage() {
                       {alloc.beneficiaryName ?? 'Shared Household Pool'}{' '}
                       <span className="text-xs text-muted">({alloc.allocationType})</span>
                     </span>
-                    <span className="font-semibold">{formatInr(alloc.allocatedAmount)}</span>
+                    <span className="tabular-nums font-semibold">
+                      {formatInr(alloc.allocatedAmount)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -124,7 +142,12 @@ export default function TransactionDetailPage() {
           )}
 
           {tx.receiptStorageKey && (
-            <Button variant="outline" onClick={() => void handleOpenReceipt()}>
+            <Button
+              variant="outline"
+              loading={openingReceipt}
+              loadingText="Generating secure link..."
+              onClick={() => void handleOpenReceipt()}
+            >
               <ExternalLink className="h-4 w-4" />
               View Private Receipt (Signed Link)
             </Button>
@@ -134,7 +157,7 @@ export default function TransactionDetailPage() {
             <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
               <Link
                 href={`/transactions/${tx.id}/edit`}
-                className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-surface-subtle"
               >
                 <Edit className="h-4 w-4" />
                 Edit
@@ -147,7 +170,12 @@ export default function TransactionDetailPage() {
                 </Button>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Button variant="danger" onClick={() => void handleDelete()}>
+                  <Button
+                    variant="danger"
+                    loading={deleting}
+                    loadingText="Deleting..."
+                    onClick={() => void handleDelete()}
+                  >
                     Confirm Delete
                   </Button>
                   <Button variant="outline" onClick={() => setConfirmDelete(false)}>

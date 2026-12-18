@@ -1,6 +1,6 @@
 'use client';
 
-import { HelpCircle } from 'lucide-react';
+import { HelpCircle, Loader2 } from 'lucide-react';
 import {
   useState,
   type ButtonHTMLAttributes,
@@ -15,10 +15,17 @@ type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
 
 export function Button({
   variant = 'primary',
+  loading = false,
+  loadingText,
+  disabled,
   className,
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  loading?: boolean;
+  loadingText?: string;
+}) {
   const variants: Record<ButtonVariant, string> = {
     primary:
       'bg-primary text-primary-foreground hover:opacity-95 shadow-sm active:scale-[0.99]',
@@ -32,14 +39,16 @@ export function Button({
 
   return (
     <button
+      disabled={disabled || loading}
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-55',
         variants[variant],
         className,
       )}
       {...props}
     >
-      {children}
+      {loading && <Loader2 className="h-4 w-4 animate-spin shrink-0" />}
+      {loading && loadingText ? loadingText : children}
     </button>
   );
 }
@@ -115,7 +124,39 @@ export function Badge({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800', className)} />;
+  return (
+    <div
+      className={cn(
+        'relative overflow-hidden rounded-xl bg-slate-200/80 dark:bg-slate-800/80 animate-pulse',
+        className,
+      )}
+    />
+  );
+}
+
+export function CardListSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="Loading content">
+      {Array.from({ length: count }, (_, idx) => (
+        <Card key={idx} className="space-y-3 p-4">
+          <div className="flex items-center justify-between gap-4">
+            <Skeleton className="h-4 w-44" />
+            <Skeleton className="h-5 w-20" />
+          </div>
+          <Skeleton className="h-3 w-64" />
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+export function InlineLoadingBar({ active }: { active: boolean }) {
+  if (!active) return null;
+  return (
+    <div className="h-1 w-full overflow-hidden rounded-full bg-primary/15">
+      <div className="h-full w-1/3 animate-pulse rounded-full bg-primary" />
+    </div>
+  );
 }
 
 export function EmptyState({
@@ -164,9 +205,6 @@ export function AlertBanner({
   );
 }
 
-/**
- * Accessible click/hover tooltip so any family member can understand financial terms or buttons.
- */
 export function InfoTooltip({ text, label }: { text: string; label?: string }) {
   const [open, setOpen] = useState(false);
 

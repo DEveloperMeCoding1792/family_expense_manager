@@ -132,10 +132,19 @@ export async function apiRequest<T>(
 }
 
 export async function downloadProtectedFile(path: string, filename: string): Promise<void> {
-  const token = tokenStorage.getAccessToken();
-  const response = await fetch(`${clientEnv.apiUrl}${path}`, {
+  let token = tokenStorage.getAccessToken();
+  let response = await fetch(`${clientEnv.apiUrl}${path}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
+
+  if (response.status === 401) {
+    token = await refreshAccessToken();
+    if (token) {
+      response = await fetch(`${clientEnv.apiUrl}${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
+  }
 
   if (!response.ok) {
     throw new ApiError(response.status, `Download failed (HTTP ${response.status})`);

@@ -6,14 +6,16 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  Loader2,
   Upload,
+  X,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AlertBanner, Button, Card, InfoTooltip, Input, Select } from '@/components/ui/primitives';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
-import { getTodayIstDate } from '@/lib/format';
+import { formatInr, getTodayIstDate } from '@/lib/format';
 import type {
   AccountItem,
   CategoryItem,
@@ -55,10 +57,8 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
   const [description, setDescription] = useState(existing?.description ?? '');
   const [categoryId, setCategoryId] = useState(existing?.categoryId ?? '');
   const [expenseDate, setExpenseDate] = useState(existing?.expenseDate ?? getTodayIstDate());
-  const [paidByUserId, setPaidByUserId] = useState(existing?.paidByUserId ?? user?.id ?? '');
-  const [receivedByUserId, setReceivedByUserId] = useState(
-    existing?.receivedByUserId ?? user?.id ?? '',
-  );
+  const [paidByUserId, setPaidByUserId] = useState(existing?.paidByUserId ?? '');
+  const [receivedByUserId, setReceivedByUserId] = useState(existing?.receivedByUserId ?? '');
   const [expenseScope, setExpenseScope] = useState<ExpenseScope>(
     existing?.expenseScope ?? 'HOUSEHOLD',
   );
@@ -70,7 +70,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
         : 'POOL',
   );
   const [personalBeneficiaryUserId, setPersonalBeneficiaryUserId] = useState(
-    existing?.allocations?.[0]?.beneficiaryUserId ?? user?.id ?? '',
+    existing?.allocations?.[0]?.beneficiaryUserId ?? '',
   );
   const [customAllocations, setCustomAllocations] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
@@ -102,13 +102,13 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const { data: members = [] } = useQuery({
+  const { data: members = [], isLoading: membersLoading } = useQuery({
     queryKey: ['members', familyId],
     enabled: Boolean(familyId),
     queryFn: () => apiRequest<FamilyMember[]>(`/families/${familyId}/members`),
   });
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [], isLoading: categoriesLoading } = useQuery({
     queryKey: ['categories', familyId],
     enabled: Boolean(familyId),
     queryFn: () => apiRequest<CategoryItem[]>(`/families/${familyId}/categories`),
@@ -130,6 +130,19 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
   );
   const effectiveCategoryId =
     transactionType === 'TRANSFER' ? '' : categoryId || filteredCategories[0]?.id || '';
+
+  const fallbackMemberId =
+    members.find((m) => m.userId === user?.id)?.userId ?? members[0]?.userId ?? '';
+  const effectivePaidByUserId = paidByUserId || fallbackMemberId;
+  const effectiveReceivedByUserId = receivedByUserId || fallbackMemberId;
+  const effectivePersonalBeneficiaryUserId =
+    personalBeneficiaryUserId || effectivePaidByUserId || fallbackMemberId;
+
+  const customSplitTotalPaise = members.reduce((sum, m) => {
+    const val = Number.parseFloat(customAllocations[m.userId] || '0');
+    return sum + (Number.isNaN(val) ? 0 : Math.round(val * 100));
+  }, 0);
+  const targetAmountPaise = Math.round((Number.parseFloat(amount || '0') || 0) * 100);
 
   const handleReceiptUpload = async (file: File) => {
     if (!familyId) return;
@@ -154,7 +167,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
   };
 
   const handleCheckDuplicate = async () => {
-    if (!familyId || !amount || !description) return;
+    if (!familyId || !amount || !description.trim()) return;
     try {
       const res = await apiRequest<DuplicateCheckResponse>(
         `/families/${familyId}/transactions/check-duplicate`,
@@ -164,8 +177,8 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
             transactionType,
             amount,
             expenseDate,
-            description,
-            paidByUserId: paidByUserId || null,
+            description: description.trim(),
+            paidByUserId: effectivePaidByUserId || null,
           }),
         },
       );
@@ -178,8 +191,21 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!familyId) return;
-    setSubmitting(true);
     setError(null);
+
+    if (
+      transactionType === 'EXPENSE' &&
+      expenseScope === 'HOUSEHOLD' &&
+      householdSplitMode === 'CUSTOM' &&
+      customSplitTotalPaise !== targetAmountPaise
+    ) {
+      setError(
+        `Custom split total (${formatInr(customSplitTotalPaise / 100)}) must equal ${formatInr(targetAmountPaise / 100)}.`,
+      );
+      return;
+    }
+
+    setSubmitting(true);
 
     try {
       const allocations =
@@ -189,7 +215,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
           ? members
               .map((m) => ({
                 beneficiaryUserId: m.userId,
-                allocatedAmount: customAllocations[m.userId] || '0.00',
+                allocatedAmount: Number(customAllocations[m.userId] || '0').toFixed(2),
                 allocationType: 'HOUSEHOLD_CUSTOM' as const,
               }))
               .filter((a) => Number(a.allocatedAmount) > 0)
@@ -197,11 +223,13 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
 
       const payload = {
         transactionType,
-        amount,
-        description,
+        amount: Number(amount).toFixed(2),
+        description: description.trim(),
         categoryId: transactionType === 'TRANSFER' ? null : effectiveCategoryId || null,
-        paidByUserId: paidByUserId || null,
-        receivedByUserId: transactionType === 'INCOME' ? receivedByUserId || null : null,
+        paidByUserId:
+          transactionType === 'INCOME' ? null : effectivePaidByUserId || null,
+        receivedByUserId:
+          transactionType === 'INCOME' ? effectiveReceivedByUserId || null : null,
         expenseScope: transactionType === 'EXPENSE' ? expenseScope : undefined,
         householdSplitMode:
           transactionType === 'EXPENSE' && expenseScope === 'HOUSEHOLD'
@@ -209,7 +237,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
             : undefined,
         personalBeneficiaryUserId:
           transactionType === 'EXPENSE' && expenseScope === 'PERSONAL'
-            ? personalBeneficiaryUserId || paidByUserId
+            ? effectivePersonalBeneficiaryUserId
             : undefined,
         allocations,
         visibility,
@@ -265,7 +293,6 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
 
   return (
     <Card className="mx-auto max-w-2xl space-y-6 p-5 sm:p-7">
-      {/* Type Selector */}
       <div className="grid grid-cols-3 gap-2">
         {typeTabs.map((tab) => {
           const Icon = tab.icon;
@@ -314,7 +341,6 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
       )}
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
-        {/* Step 1: Amount, Description & Date */}
         <div className="space-y-4 rounded-2xl border border-border bg-surface-subtle/50 p-4">
           <p className="text-xs font-bold uppercase tracking-wider text-primary">
             1. Amount & Details
@@ -343,14 +369,14 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
                   <button
                     type="button"
                     onClick={() => setExpenseDate(getTodayIstDate())}
-                    className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                    className="cursor-pointer rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
                   >
                     Today
                   </button>
                   <button
                     type="button"
                     onClick={() => setExpenseDate(getYesterdayIstDate())}
-                    className="rounded-md bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    className="cursor-pointer rounded-md bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   >
                     Yesterday
                   </button>
@@ -388,15 +414,22 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
                 <label className="mb-1.5 block text-xs font-semibold">Category</label>
                 <Select
                   required
+                  disabled={categoriesLoading}
                   value={effectiveCategoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
                 >
-                  <option value="">Select category</option>
-                  {filteredCategories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
+                  {categoriesLoading ? (
+                    <option value="">Loading categories...</option>
+                  ) : (
+                    <>
+                      <option value="">Select category</option>
+                      {filteredCategories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </>
+                  )}
                 </Select>
               </div>
 
@@ -407,28 +440,38 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
                     <InfoTooltip text="Pick the family member who actually paid the money (even if someone else is typing it in)." />
                   </label>
                   <Select
-                    value={paidByUserId}
+                    disabled={membersLoading}
+                    value={effectivePaidByUserId}
                     onChange={(e) => setPaidByUserId(e.target.value)}
                   >
-                    {members.map((m) => (
-                      <option key={m.userId} value={m.userId}>
-                        {m.user.fullName}
-                      </option>
-                    ))}
+                    {membersLoading ? (
+                      <option value="">Loading members...</option>
+                    ) : (
+                      members.map((m) => (
+                        <option key={m.userId} value={m.userId}>
+                          {m.user.fullName}
+                        </option>
+                      ))
+                    )}
                   </Select>
                 </div>
               ) : (
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold">Received By</label>
                   <Select
-                    value={receivedByUserId}
+                    disabled={membersLoading}
+                    value={effectiveReceivedByUserId}
                     onChange={(e) => setReceivedByUserId(e.target.value)}
                   >
-                    {members.map((m) => (
-                      <option key={m.userId} value={m.userId}>
-                        {m.user.fullName}
-                      </option>
-                    ))}
+                    {membersLoading ? (
+                      <option value="">Loading members...</option>
+                    ) : (
+                      members.map((m) => (
+                        <option key={m.userId} value={m.userId}>
+                          {m.user.fullName}
+                        </option>
+                      ))
+                    )}
                   </Select>
                 </div>
               )}
@@ -447,7 +490,6 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
           )}
         </div>
 
-        {/* Step 2: Who Benefited */}
         {transactionType === 'EXPENSE' && (
           <div className="space-y-4 rounded-2xl border border-border bg-surface-subtle/50 p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-primary">
@@ -475,7 +517,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
                     <InfoTooltip text="Example: If Brother paid for Mother's medicine, select Mother here so reports stay accurate." />
                   </label>
                   <Select
-                    value={personalBeneficiaryUserId}
+                    value={effectivePersonalBeneficiaryUserId}
                     onChange={(e) => setPersonalBeneficiaryUserId(e.target.value)}
                   >
                     {members.map((m) => (
@@ -506,10 +548,19 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
             </div>
 
             {expenseScope === 'HOUSEHOLD' && householdSplitMode === 'CUSTOM' && (
-              <div className="space-y-2 rounded-xl border border-border bg-surface p-3">
-                <p className="text-xs font-semibold text-muted">
-                  Enter exact INR amounts per member (must sum to ₹{amount || '0.00'})
-                </p>
+              <div className="space-y-2.5 rounded-xl border border-border bg-surface p-3">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="text-muted">Custom share per member</span>
+                  <span
+                    className={
+                      customSplitTotalPaise === targetAmountPaise
+                        ? 'text-success'
+                        : 'text-danger'
+                    }
+                  >
+                    {formatInr(customSplitTotalPaise / 100)} / {formatInr(targetAmountPaise / 100)}
+                  </span>
+                </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {members.map((m) => (
                     <div key={m.userId} className="flex items-center justify-between gap-2">
@@ -536,7 +587,6 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
           </div>
         )}
 
-        {/* Step 3: Payment, Privacy & Receipt */}
         <div className="space-y-4 rounded-2xl border border-border bg-surface-subtle/50 p-4">
           <p className="text-xs font-bold uppercase tracking-wider text-primary">
             3. Payment Method, Privacy & Receipt
@@ -640,25 +690,41 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-semibold">Receipt Photo / PDF</label>
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-surface px-3.5 py-2.5 text-xs font-medium text-muted hover:border-primary hover:text-primary">
-                <Upload className="h-4 w-4 shrink-0" />
-                <span className="truncate">
-                  {uploading
-                    ? 'Uploading receipt...'
-                    : receiptStorageKey
-                      ? 'Receipt attached ✓'
-                      : 'Attach receipt (JPEG/PNG/PDF)'}
-                </span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void handleReceiptUpload(file);
-                  }}
-                />
-              </label>
+              <div className="flex items-center gap-2">
+                <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-surface px-3.5 py-2.5 text-xs font-medium text-muted hover:border-primary hover:text-primary">
+                  {uploading ? (
+                    <Loader2 className="h-4 w-4 animate-spin shrink-0 text-primary" />
+                  ) : (
+                    <Upload className="h-4 w-4 shrink-0" />
+                  )}
+                  <span className="truncate">
+                    {uploading
+                      ? 'Uploading receipt...'
+                      : receiptStorageKey
+                        ? 'Receipt attached ✓'
+                        : 'Attach receipt (JPEG/PNG/PDF)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void handleReceiptUpload(file);
+                    }}
+                  />
+                </label>
+                {receiptStorageKey && !uploading && (
+                  <button
+                    type="button"
+                    onClick={() => setReceiptStorageKey('')}
+                    className="rounded-xl border border-border p-2.5 text-muted hover:text-danger"
+                    title="Remove attachment"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -667,12 +733,13 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
           </Button>
-          <Button type="submit" disabled={submitting || uploading}>
-            {submitting
-              ? 'Saving...'
-              : existing
-                ? 'Update Transaction'
-                : 'Save Transaction'}
+          <Button
+            type="submit"
+            disabled={uploading}
+            loading={submitting}
+            loadingText={existing ? 'Updating...' : 'Saving...'}
+          >
+            {existing ? 'Update Transaction' : 'Save Transaction'}
           </Button>
         </div>
       </form>

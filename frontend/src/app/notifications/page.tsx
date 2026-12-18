@@ -4,7 +4,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Mail, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { AlertBanner, Badge, Button, Card, Input } from '@/components/ui/primitives';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  CardListSkeleton,
+  Input,
+} from '@/components/ui/primitives';
 import { apiRequest } from '@/lib/api-client';
 import { requestBrowserFcmToken } from '@/lib/firebase-client';
 import { formatShortDate } from '@/lib/format';
@@ -39,11 +46,19 @@ interface NotificationLogItem {
   deliveredAt: string | null;
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 export default function NotificationsPage() {
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; msg: string } | null>(null);
   const [prefsDraft, setPrefsDraft] = useState<NotificationPreferences | null>(null);
   const [busyPush, setBusyPush] = useState(false);
+  const [testingPush, setTestingPush] = useState(false);
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [markingNoExp, setMarkingNoExp] = useState(false);
+  const [snoozing, setSnoozing] = useState(false);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
 
   const { data: status } = useQuery({
     queryKey: ['notification-provider-status'],
@@ -51,17 +66,17 @@ export default function NotificationsPage() {
       apiRequest<{ pushConfigured: boolean; emailConfigured: boolean }>('/notifications/status'),
   });
 
-  const { data: prefs } = useQuery({
+  const { data: prefs, isLoading: prefsLoading } = useQuery({
     queryKey: ['notification-preferences'],
     queryFn: () => apiRequest<NotificationPreferences>('/notifications/preferences'),
   });
 
-  const { data: devices = [] } = useQuery({
+  const { data: devices = [], isLoading: devicesLoading } = useQuery({
     queryKey: ['notification-subscriptions'],
     queryFn: () => apiRequest<DeviceSubscription[]>('/notifications/subscriptions'),
   });
 
-  const { data: history = [] } = useQuery({
+  const { data: history = [], isLoading: historyLoading } = useQuery({
     queryKey: ['notification-history'],
     queryFn: () => apiRequest<NotificationLogItem[]>('/notifications/history'),
   });
@@ -72,6 +87,7 @@ export default function NotificationsPage() {
   const handleSavePreferences = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prefsState) return;
+    setSavingPrefs(true);
     setFeedback(null);
     try {
       await apiRequest('/notifications/preferences', {
@@ -82,6 +98,8 @@ export default function NotificationsPage() {
       setFeedback({ tone: 'success', msg: 'Notification preferences saved.' });
     } catch (err) {
       setFeedback({ tone: 'error', msg: err instanceof Error ? err.message : 'Save failed' });
+    } finally {
+      setSavingPrefs(false);
     }
   };
 
@@ -111,6 +129,7 @@ export default function NotificationsPage() {
   };
 
   const handleTestPush = async () => {
+    setTestingPush(true);
     setFeedback(null);
     try {
       const res = await apiRequest<{ sentCount: number; error?: string }>(
@@ -125,10 +144,13 @@ export default function NotificationsPage() {
       }
     } catch (err) {
       setFeedback({ tone: 'error', msg: err instanceof Error ? err.message : 'Test push failed' });
+    } finally {
+      setTestingPush(false);
     }
   };
 
   const handleTestEmail = async () => {
+    setTestingEmail(true);
     setFeedback(null);
     try {
       const res = await apiRequest<{ sent: boolean; error?: string }>(
@@ -143,6 +165,34 @@ export default function NotificationsPage() {
       }
     } catch (err) {
       setFeedback({ tone: 'error', msg: err instanceof Error ? err.message : 'Test email failed' });
+    } finally {
+      setTestingEmail(false);
+    }
+  };
+
+  const handleNoExpenseToday = async () => {
+    setMarkingNoExp(true);
+    setFeedback(null);
+    try {
+      await apiRequest('/notifications/daily-status/no-expense', { method: 'POST' });
+      setFeedback({ tone: 'success', msg: 'Marked no expense today — today’s reminder skipped!' });
+    } catch (err) {
+      setFeedback({ tone: 'error', msg: err instanceof Error ? err.message : 'Action failed' });
+    } finally {
+      setMarkingNoExp(false);
+    }
+  };
+
+  const handleSnooze = async () => {
+    setSnoozing(true);
+    setFeedback(null);
+    try {
+      await apiRequest('/notifications/daily-status/snooze', { method: 'POST' });
+      setFeedback({ tone: 'success', msg: 'Reminder snoozed for 2 hours.' });
+    } catch (err) {
+      setFeedback({ tone: 'error', msg: err instanceof Error ? err.message : 'Snooze failed' });
+    } finally {
+      setSnoozing(false);
     }
   };
 
@@ -174,38 +224,53 @@ export default function NotificationsPage() {
               only when you click Enable below.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => void handleEnableBrowserPush()} disabled={busyPush}>
-                {busyPush ? 'Enabling...' : 'Enable Notifications'}
+              <Button
+                loading={busyPush}
+                loadingText="Enabling..."
+                onClick={() => void handleEnableBrowserPush()}
+              >
+                Enable Notifications
               </Button>
-              <Button variant="outline" onClick={() => void handleTestPush()}>
+              <Button
+                variant="outline"
+                loading={testingPush}
+                loadingText="Sending..."
+                onClick={() => void handleTestPush()}
+              >
                 <Send className="h-4 w-4" />
                 Test Push Notification
               </Button>
             </div>
-            {devices.length > 0 && (
+            {devicesLoading ? (
+              <CardListSkeleton count={1} />
+            ) : devices.length > 0 ? (
               <div className="divide-y divide-border pt-2">
                 {devices.map((d) => (
                   <div key={d.id} className="flex items-center justify-between py-2 text-xs">
                     <span className="truncate">{d.deviceLabel ?? 'Web Device'}</span>
-                    <button
-                      type="button"
-                      className="text-danger"
-                      onClick={() =>
+                    <Button
+                      variant="ghost"
+                      className="p-1.5 text-danger"
+                      loading={revokingId === d.id}
+                      onClick={() => {
+                        setRevokingId(d.id);
                         void apiRequest(`/notifications/subscriptions/${d.id}`, {
                           method: 'DELETE',
-                        }).then(() =>
-                          queryClient.invalidateQueries({
-                            queryKey: ['notification-subscriptions'],
-                          }),
-                        )
-                      }
+                        })
+                          .then(() =>
+                            queryClient.invalidateQueries({
+                              queryKey: ['notification-subscriptions'],
+                            }),
+                          )
+                          .finally(() => setRevokingId(null));
+                      }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>
-            )}
+            ) : null}
           </Card>
 
           <Card className="space-y-3">
@@ -222,34 +287,28 @@ export default function NotificationsPage() {
               Delivers invitations, daily reminders, budget alerts, and monthly PDF summaries.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => void handleTestEmail()}>
+              <Button
+                variant="outline"
+                loading={testingEmail}
+                loadingText="Sending..."
+                onClick={() => void handleTestEmail()}
+              >
                 <Mail className="h-4 w-4" />
                 Test Email
               </Button>
               <Button
                 variant="outline"
-                onClick={() =>
-                  void apiRequest('/notifications/daily-status/no-expense', {
-                    method: 'POST',
-                  }).then(() =>
-                    setFeedback({
-                      tone: 'success',
-                      msg: 'Marked no expense today — reminder skipped!',
-                    }),
-                  )
-                }
+                loading={markingNoExp}
+                loadingText="Saving..."
+                onClick={() => void handleNoExpenseToday()}
               >
                 No Expense Today
               </Button>
               <Button
                 variant="outline"
-                onClick={() =>
-                  void apiRequest('/notifications/daily-status/snooze', {
-                    method: 'POST',
-                  }).then(() =>
-                    setFeedback({ tone: 'success', msg: 'Reminder snoozed for 2 hours.' }),
-                  )
-                }
+                loading={snoozing}
+                loadingText="Snoozing..."
+                onClick={() => void handleSnooze()}
               >
                 Remind Me Later
               </Button>
@@ -257,7 +316,9 @@ export default function NotificationsPage() {
           </Card>
         </div>
 
-        {prefsState && (
+        {prefsLoading ? (
+          <CardListSkeleton count={2} />
+        ) : prefsState ? (
           <Card className="space-y-4">
             <h2 className="text-base font-bold">Preferences & Daily Schedule</h2>
             <form onSubmit={(e) => void handleSavePreferences(e)} className="space-y-4">
@@ -330,6 +391,34 @@ export default function NotificationsPage() {
                 </label>
               </div>
 
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold">Reminder Days</label>
+                <div className="flex flex-wrap gap-2">
+                  {WEEKDAYS.map((dayLabel, idx) => {
+                    const active = prefsState.reminderDays.includes(idx);
+                    return (
+                      <button
+                        key={dayLabel}
+                        type="button"
+                        onClick={() => {
+                          const next = active
+                            ? prefsState.reminderDays.filter((d) => d !== idx)
+                            : [...prefsState.reminderDays, idx].sort();
+                          setPrefsState({ ...prefsState, reminderDays: next });
+                        }}
+                        className={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? 'bg-primary text-primary-foreground'
+                            : 'border border-border bg-surface text-muted'
+                        }`}
+                      >
+                        {dayLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2 max-w-lg">
                 <div>
                   <label className="mb-1 block text-xs font-semibold">Reminder Time</label>
@@ -352,50 +441,56 @@ export default function NotificationsPage() {
                 </div>
               </div>
 
-              <Button type="submit">Save Notification Settings</Button>
+              <Button type="submit" loading={savingPrefs} loadingText="Saving...">
+                Save Notification Settings
+              </Button>
             </form>
           </Card>
-        )}
+        ) : null}
 
         <Card className="space-y-3">
           <h2 className="text-base font-bold">Notification History</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border text-muted">
-                <tr>
-                  <th className="py-2 pr-3">Type</th>
-                  <th className="py-2 pr-3">Channel</th>
-                  <th className="py-2 pr-3">Recipient</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {history.map((item) => (
-                  <tr key={item.id}>
-                    <td className="py-2 pr-3 font-medium">{item.eventType}</td>
-                    <td className="py-2 pr-3">{item.channel}</td>
-                    <td className="py-2 pr-3 truncate max-w-[160px]">{item.recipient}</td>
-                    <td className="py-2 pr-3">
-                      <Badge tone={item.status === 'SENT' ? 'success' : 'danger'}>
-                        {item.status}
-                      </Badge>
-                    </td>
-                    <td className="py-2 pr-3">{formatShortDate(item.createdAt)}</td>
-                    <td className="py-2 text-muted">{item.failureReason ?? 'Delivered'}</td>
-                  </tr>
-                ))}
-                {history.length === 0 && (
+          {historyLoading ? (
+            <CardListSkeleton count={2} />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border text-muted">
                   <tr>
-                    <td colSpan={6} className="py-4 text-center text-muted">
-                      No notification attempts recorded yet.
-                    </td>
+                    <th className="py-2 pr-3">Type</th>
+                    <th className="py-2 pr-3">Channel</th>
+                    <th className="py-2 pr-3">Recipient</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2">Details</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {history.map((item) => (
+                    <tr key={item.id}>
+                      <td className="py-2 pr-3 font-medium">{item.eventType}</td>
+                      <td className="py-2 pr-3">{item.channel}</td>
+                      <td className="py-2 pr-3 truncate max-w-[160px]">{item.recipient}</td>
+                      <td className="py-2 pr-3">
+                        <Badge tone={item.status === 'SENT' ? 'success' : 'danger'}>
+                          {item.status}
+                        </Badge>
+                      </td>
+                      <td className="py-2 pr-3">{formatShortDate(item.createdAt)}</td>
+                      <td className="py-2 text-muted">{item.failureReason ?? 'Delivered'}</td>
+                    </tr>
+                  ))}
+                  {history.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-4 text-center text-muted">
+                        No notification attempts recorded yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       </div>
     </AppShell>

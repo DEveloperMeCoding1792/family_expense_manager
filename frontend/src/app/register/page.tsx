@@ -105,8 +105,8 @@ export default function RegisterPage() {
             )}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? 'Creating account...' : 'Create Account'}
+          <Button type="submit" className="w-full" loading={isSubmitting} loadingText="Creating account...">
+            Create Account
           </Button>
         </form>
 

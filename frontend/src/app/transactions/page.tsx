@@ -1,19 +1,20 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Download, Plus, Search } from 'lucide-react';
+import { Download, Plus, Search, Wallet } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import {
   AlertBanner,
   Badge,
   Button,
   Card,
+  CardListSkeleton,
   EmptyState,
+  InlineLoadingBar,
   Input,
   Select,
-  Skeleton,
 } from '@/components/ui/primitives';
 import { apiRequest, downloadProtectedFile } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
@@ -41,9 +42,19 @@ export default function TransactionsPage() {
   const [expenseScope, setExpenseScope] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [memberId, setMemberId] = useState('');
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories', familyId],
@@ -64,11 +75,11 @@ export default function TransactionsPage() {
   if (expenseScope) queryParams.set('expenseScope', expenseScope);
   if (categoryId) queryParams.set('categoryId', categoryId);
   if (memberId) queryParams.set('memberId', memberId);
-  if (search.trim()) queryParams.set('search', search.trim());
+  if (debouncedSearch.trim()) queryParams.set('search', debouncedSearch.trim());
   queryParams.set('page', String(page));
   queryParams.set('limit', '20');
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isFetching, isError, error } = useQuery({
     queryKey: ['transactions', familyId, queryParams.toString()],
     enabled: Boolean(familyId),
     queryFn: () =>
@@ -79,6 +90,7 @@ export default function TransactionsPage() {
 
   const handleExportCsv = async () => {
     if (!familyId) return;
+    setExportingCsv(true);
     setExportError(null);
     const y = Number(year || initialPeriod.year);
     const m = Number(month || initialPeriod.month);
@@ -89,6 +101,8 @@ export default function TransactionsPage() {
       );
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'CSV export failed');
+    } finally {
+      setExportingCsv(false);
     }
   };
 
@@ -103,13 +117,19 @@ export default function TransactionsPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => void handleExportCsv()} disabled={!familyId}>
+            <Button
+              variant="outline"
+              onClick={() => void handleExportCsv()}
+              disabled={!familyId}
+              loading={exportingCsv}
+              loadingText="Exporting..."
+            >
               <Download className="h-4 w-4" />
               CSV
             </Button>
             <Link
               href="/transactions/new"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm"
             >
               <Plus className="h-4 w-4" />
               Add Entry
@@ -125,11 +145,8 @@ export default function TransactionsPage() {
             <Input
               className="pl-9"
               placeholder="Search description..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
             />
           </div>
 
@@ -218,14 +235,24 @@ export default function TransactionsPage() {
           </Select>
         </Card>
 
+        <InlineLoadingBar active={isFetching && !isLoading} />
+
         {!familyId ? (
-          <AlertBanner tone="warning" message="Select or create a family group first." />
+          <EmptyState
+            icon={<Wallet className="h-6 w-6" />}
+            title="No active family selected"
+            description="Create or join a family group from the Home Dashboard first."
+            action={
+              <Link
+                href="/dashboard"
+                className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+              >
+                Go to Dashboard
+              </Link>
+            }
+          />
         ) : isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
-          </div>
+          <CardListSkeleton count={5} />
         ) : isError ? (
           <AlertBanner
             tone="error"
@@ -233,6 +260,7 @@ export default function TransactionsPage() {
           />
         ) : !data || data.items.length === 0 ? (
           <EmptyState
+            icon={<Wallet className="h-6 w-6" />}
             title="No matching transactions"
             description="Adjust your filters or record a new expense or income."
             action={
@@ -260,7 +288,7 @@ export default function TransactionsPage() {
                         </p>
                       </div>
                       <p
-                        className={`text-sm font-bold ${
+                        className={`tabular-nums text-sm font-bold ${
                           tx.transactionType === 'INCOME' ? 'text-success' : 'text-danger'
                         }`}
                       >
@@ -282,7 +310,7 @@ export default function TransactionsPage() {
             {/* Desktop Data Table */}
             <Card className="hidden overflow-x-auto p-0 md:block">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-slate-50 text-xs uppercase text-muted dark:bg-slate-900">
+                <thead className="border-b border-border bg-surface-subtle text-xs uppercase text-muted">
                   <tr>
                     <th className="px-4 py-3">Date</th>
                     <th className="px-4 py-3">Description</th>
@@ -294,7 +322,7 @@ export default function TransactionsPage() {
                 </thead>
                 <tbody className="divide-y divide-border">
                   {data.items.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <tr key={tx.id} className="hover:bg-surface-subtle/70">
                       <td className="px-4 py-3 whitespace-nowrap text-xs text-muted">
                         {formatShortDate(tx.expenseDate)}
                       </td>
@@ -318,7 +346,7 @@ export default function TransactionsPage() {
                         </div>
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-bold whitespace-nowrap ${
+                        className={`tabular-nums px-4 py-3 text-right font-bold whitespace-nowrap ${
                           tx.transactionType === 'INCOME'
                             ? 'text-success'
                             : tx.transactionType === 'EXPENSE'
@@ -338,19 +366,19 @@ export default function TransactionsPage() {
             {/* Pagination */}
             <div className="flex items-center justify-between text-xs text-muted">
               <span>
-                Showing page {data.meta.page} of {data.meta.totalPages} ({data.meta.total} total)
+                Page {data.meta.page} of {data.meta.totalPages} ({data.meta.total} total)
               </span>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
-                  disabled={page <= 1}
+                  disabled={page <= 1 || isFetching}
                   onClick={() => setPage((p) => p - 1)}
                 >
                   Previous
                 </Button>
                 <Button
                   variant="outline"
-                  disabled={page >= data.meta.totalPages}
+                  disabled={page >= data.meta.totalPages || isFetching}
                   onClick={() => setPage((p) => p + 1)}
                 >
                   Next
