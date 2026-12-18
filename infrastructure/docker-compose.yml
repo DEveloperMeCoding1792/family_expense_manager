@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fem-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fem_user
+      POSTGRES_PASSWORD: fem_local_password
+      POSTGRES_DB: family_expense_manager
+      TZ: Asia/Kolkata
+    ports:
+      - "5432:5432"
+    volumes:
+      - fem_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fem_user -d family_expense_manager"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  fem_postgres_data:
