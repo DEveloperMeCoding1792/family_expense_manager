@@ -18,6 +18,9 @@ import { requestBrowserFcmToken } from '@/lib/firebase-client';
 import { formatShortDate } from '@/lib/format';
 
 interface NotificationPreferences {
+  id?: string;
+  userId?: string;
+  familyGroupId?: string | null;
   pushEnabled: boolean;
   emailEnabled: boolean;
   dailyReminderEnabled: boolean;
@@ -91,11 +94,26 @@ export default function NotificationsPage() {
     setSavingPrefs(true);
     setFeedback(null);
     try {
+      const payload = {
+        ...(prefsState.familyGroupId ? { familyGroupId: prefsState.familyGroupId } : {}),
+        pushEnabled: Boolean(prefsState.pushEnabled),
+        emailEnabled: Boolean(prefsState.emailEnabled),
+        dailyReminderEnabled: Boolean(prefsState.dailyReminderEnabled),
+        reminderTime: (prefsState.reminderTime || '21:00').slice(0, 5),
+        reminderDays: Array.isArray(prefsState.reminderDays)
+          ? prefsState.reminderDays
+          : [0, 1, 2, 3, 4, 5, 6],
+        timezone: (prefsState.timezone || 'Asia/Kolkata').trim(),
+        budgetAlertsEnabled: Boolean(prefsState.budgetAlertsEnabled),
+        monthlyReportAlertsEnabled: Boolean(prefsState.monthlyReportAlertsEnabled),
+        familyActivityAlertsEnabled: Boolean(prefsState.familyActivityAlertsEnabled),
+      };
       await apiRequest('/notifications/preferences', {
         method: 'PATCH',
-        body: JSON.stringify(prefsState),
+        body: JSON.stringify(payload),
       });
       await queryClient.invalidateQueries({ queryKey: ['notification-preferences'] });
+      setPrefsDraft(null);
       setFeedback({ tone: 'success', msg: 'Notification preferences saved.' });
     } catch (err) {
       setFeedback({ tone: 'error', msg: err instanceof Error ? err.message : 'Save failed' });
@@ -286,6 +304,9 @@ export default function NotificationsPage() {
             </div>
             <p className="text-xs text-muted">
               Delivers invitations, daily reminders, budget alerts, and monthly PDF summaries.
+            </p>
+            <p className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-[11px] text-muted dark:border-slate-800 dark:bg-slate-950/50">
+              Note: Without a verified custom domain &amp; <code className="font-mono">EMAIL_FROM</code> on Resend, test emails only deliver to the Resend account owner&apos;s email.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
