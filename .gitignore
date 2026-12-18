@@ -36,5 +36,5 @@ Thumbs.db
 *.swo
 
 # Local uploads / scratch
-uploads/
-tmp/
+/uploads/
+/tmp/
