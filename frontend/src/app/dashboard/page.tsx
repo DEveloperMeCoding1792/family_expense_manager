@@ -2,11 +2,16 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  FileSpreadsheet,
+  PiggyBank,
   Plus,
   TrendingDown,
   TrendingUp,
+  UserPlus,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -31,6 +36,7 @@ import {
   Button,
   Card,
   EmptyState,
+  InfoTooltip,
   Input,
   Skeleton,
 } from '@/components/ui/primitives';
@@ -85,15 +91,24 @@ function CreateOrJoinFamilyBanner() {
   return (
     <div className="space-y-4">
       {error && <AlertBanner tone="error" message={error} />}
+      <Card className="border-primary/20 bg-primary-soft/50 dark:bg-primary/10">
+        <h2 className="text-base font-bold">Welcome! Let&apos;s set up your family space in 10 seconds</h2>
+        <p className="mt-1 text-sm text-muted">
+          Create a new family group if you are setting this up for your home, or enter an invite
+          code if someone already invited you.
+        </p>
+      </Card>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-bold">Create a New Family Group</h2>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <Users className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold">Create a New Family Group</h3>
+              <p className="text-xs text-muted">You will be the Family Admin</p>
+            </div>
           </div>
-          <p className="text-sm text-muted">
-            Start a new household ledger and invite your family members.
-          </p>
           <form onSubmit={(e) => void handleCreate(e)} className="space-y-3">
             <Input
               required
@@ -102,20 +117,22 @@ function CreateOrJoinFamilyBanner() {
               value={familyName}
               onChange={(e) => setFamilyName(e.target.value)}
             />
-            <Button type="submit" disabled={busy}>
-              Create Family
+            <Button type="submit" disabled={busy} className="w-full sm:w-auto">
+              Create Family Group
             </Button>
           </form>
         </Card>
 
         <Card className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-bold">Join Using an Invite Code</h2>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold">Join With an Invite Code</h3>
+              <p className="text-xs text-muted">Ask your family admin for the code</p>
+            </div>
           </div>
-          <p className="text-sm text-muted">
-            Already invited by a family admin? Enter your invite code or open your invite link.
-          </p>
           <form onSubmit={(e) => void handleJoin(e)} className="space-y-3">
             <Input
               required
@@ -123,7 +140,7 @@ function CreateOrJoinFamilyBanner() {
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
             />
-            <Button type="submit" variant="outline" disabled={busy}>
+            <Button type="submit" variant="outline" disabled={busy} className="w-full sm:w-auto">
               Join Family
             </Button>
           </form>
@@ -134,7 +151,7 @@ function CreateOrJoinFamilyBanner() {
 }
 
 export default function DashboardPage() {
-  const { activeFamily } = useAuth();
+  const { user, activeFamily } = useAuth();
   const initial = getCurrentYearMonth();
   const [period, setPeriod] = useState(initial);
 
@@ -159,6 +176,8 @@ export default function DashboardPage() {
     { month: 'long', year: 'numeric', timeZone: 'UTC' },
   );
 
+  const firstName = user?.fullName.split(' ')[0] ?? 'there';
+
   const memberComparisonData = (() => {
     if (!data) return [];
     const map = new Map<string, { name: string; paid: number; spent: number }>();
@@ -176,30 +195,37 @@ export default function DashboardPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Top Greeting & Month Selector */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-            <p className="text-sm text-muted">
-              {activeFamily ? `${activeFamily.name} · ${periodLabel}` : 'Get started'}
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Hello, {firstName}
+            </h1>
+            <p className="mt-0.5 text-sm text-muted">
+              {activeFamily
+                ? `${activeFamily.name} · Financial overview for ${periodLabel}`
+                : 'Get started by creating or joining your family group'}
             </p>
           </div>
 
           {activeFamily && (
-            <div className="flex items-center gap-2">
-              <div className="flex items-center rounded-xl border border-border bg-surface p-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center rounded-xl border border-border bg-surface p-1 shadow-2xs">
                 <button
                   type="button"
                   onClick={() => shiftMonth(-1)}
-                  className="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="cursor-pointer rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
                   aria-label="Previous month"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <span className="px-3 text-sm font-semibold">{periodLabel}</span>
+                <span className="min-w-[125px] px-2 text-center text-sm font-semibold">
+                  {periodLabel}
+                </span>
                 <button
                   type="button"
                   onClick={() => shiftMonth(1)}
-                  className="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="cursor-pointer rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
                   aria-label="Next month"
                 >
                   <ChevronRight className="h-4 w-4" />
@@ -207,23 +233,65 @@ export default function DashboardPage() {
               </div>
               <Link
                 href="/transactions/new"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-xs"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-95"
               >
                 <Plus className="h-4 w-4" />
-                Add
+                Add Entry
               </Link>
             </div>
           )}
         </div>
 
+        {/* Quick Actions Strip */}
+        {activeFamily && (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <Link
+              href="/transactions/new"
+              className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-xs font-semibold shadow-2xs hover:border-primary/40 hover:bg-primary-soft/30"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-danger/10 text-danger">
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+              <span>Record Expense</span>
+            </Link>
+            <Link
+              href="/transactions/new"
+              className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-xs font-semibold shadow-2xs hover:border-primary/40 hover:bg-primary-soft/30"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-success/10 text-success">
+                <ArrowDownLeft className="h-4 w-4" />
+              </span>
+              <span>Record Income</span>
+            </Link>
+            <Link
+              href="/reports"
+              className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-xs font-semibold shadow-2xs hover:border-primary/40 hover:bg-primary-soft/30"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <FileSpreadsheet className="h-4 w-4" />
+              </span>
+              <span>PDF / CSV Report</span>
+            </Link>
+            <Link
+              href="/families"
+              className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-xs font-semibold shadow-2xs hover:border-primary/40 hover:bg-primary-soft/30"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                <UserPlus className="h-4 w-4" />
+              </span>
+              <span>Invite Family</span>
+            </Link>
+          </div>
+        )}
+
         {!activeFamily ? (
           <CreateOrJoinFamilyBanner />
         ) : isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Skeleton className="h-28" />
-            <Skeleton className="h-28" />
-            <Skeleton className="h-28" />
-            <Skeleton className="h-28" />
+            <Skeleton className="h-32" />
+            <Skeleton className="h-32" />
+            <Skeleton className="h-32" />
+            <Skeleton className="h-32" />
           </div>
         ) : isError ? (
           <AlertBanner
@@ -234,9 +302,17 @@ export default function DashboardPage() {
           <>
             {/* KPI Cards */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <p className="text-xs font-medium text-muted">Total Expenses</p>
-                <p className="mt-1 text-2xl font-bold text-danger">
+              <Card className="relative overflow-hidden">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1 text-xs font-semibold text-muted">
+                    Total Expenses
+                    <InfoTooltip text="All confirmed household and personal expenses this month. Account transfers are excluded." />
+                  </span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-danger/10 text-danger">
+                    <ArrowUpRight className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="tabular-nums mt-2 text-2xl font-bold text-danger">
                   {formatInr(data.kpis.totalExpenses)}
                 </p>
                 <div className="mt-2 flex items-center gap-1.5 text-xs text-muted">
@@ -249,7 +325,7 @@ export default function DashboardPage() {
                       )}
                       <span>
                         {data.previousMonthComparison.expenseDeltaPercent > 0 ? '+' : ''}
-                        {data.previousMonthComparison.expenseDeltaPercent}% vs prev month
+                        {data.previousMonthComparison.expenseDeltaPercent}% vs last month
                       </span>
                     </>
                   ) : (
@@ -259,50 +335,84 @@ export default function DashboardPage() {
               </Card>
 
               <Card>
-                <p className="text-xs font-medium text-muted">Total Income</p>
-                <p className="mt-1 text-2xl font-bold text-success">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1 text-xs font-semibold text-muted">
+                    Total Income
+                    <InfoTooltip text="Salary, business, rental, interest, and other income recorded this month." />
+                  </span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-success/10 text-success">
+                    <ArrowDownLeft className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="tabular-nums mt-2 text-2xl font-bold text-success">
                   {formatInr(data.kpis.totalIncome)}
                 </p>
-                <p className="mt-2 text-xs text-muted">
-                  Net cash flow: {formatInr(data.kpis.netCashFlow)}
+                <p className="tabular-nums mt-2 text-xs text-muted">
+                  Net cash flow:{' '}
+                  <strong className="text-foreground">{formatInr(data.kpis.netCashFlow)}</strong>
                 </p>
               </Card>
 
               <Card>
-                <p className="text-xs font-medium text-muted">Daily Avg & Transactions</p>
-                <p className="mt-1 text-2xl font-bold">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1 text-xs font-semibold text-muted">
+                    Daily Average
+                    <InfoTooltip text="Total expenses divided by the days elapsed in this month." />
+                  </span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Wallet className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="tabular-nums mt-2 text-2xl font-bold">
                   {formatInr(data.kpis.dailyAverageExpense)}
                 </p>
                 <p className="mt-2 text-xs text-muted">
-                  {data.kpis.totalTransactions} confirmed entries ({data.period.daysElapsed} days)
+                  {data.kpis.totalTransactions} entries across {data.period.daysElapsed} days
                 </p>
               </Card>
 
               <Card>
-                <p className="text-xs font-medium text-muted">Monthly Budget</p>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1 text-xs font-semibold text-muted">
+                    Monthly Budget
+                    <InfoTooltip text="Tracks how much of your family's monthly limit has been spent so far." />
+                  </span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                    <PiggyBank className="h-4 w-4" />
+                  </span>
+                </div>
                 {data.budgetProgress.totalLimit ? (
                   <>
-                    <p className="mt-1 text-2xl font-bold">
+                    <p className="tabular-nums mt-2 text-2xl font-bold">
                       {data.budgetProgress.percentageUsed}% used
                     </p>
-                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                       <div
-                        className="h-full rounded-full bg-primary transition-all"
+                        className={`h-full rounded-full transition-all ${
+                          data.budgetProgress.percentageUsed >= 100
+                            ? 'bg-danger'
+                            : data.budgetProgress.percentageUsed >= 80
+                              ? 'bg-amber-500'
+                              : 'bg-primary'
+                        }`}
                         style={{
                           width: `${Math.min(100, data.budgetProgress.percentageUsed)}%`,
                         }}
                       />
                     </div>
-                    <p className="mt-1.5 text-xs text-muted">
-                      Remaining: {formatInr(data.budgetProgress.remaining)} of{' '}
+                    <p className="tabular-nums mt-1.5 text-xs text-muted">
+                      Left: {formatInr(data.budgetProgress.remaining)} of{' '}
                       {formatInr(data.budgetProgress.totalLimit)}
                     </p>
                   </>
                 ) : (
-                  <div className="mt-2 space-y-2">
-                    <p className="text-sm font-medium text-muted">No budget set</p>
-                    <Link href="/budgets" className="text-xs font-semibold text-primary">
-                      Configure budget →
+                  <div className="mt-3 space-y-2">
+                    <p className="text-sm font-medium text-muted">No limit set yet</p>
+                    <Link
+                      href="/budgets"
+                      className="inline-block text-xs font-semibold text-primary hover:underline"
+                    >
+                      Set monthly budget →
                     </Link>
                   </div>
                 )}
@@ -313,11 +423,11 @@ export default function DashboardPage() {
               <EmptyState
                 icon={<Wallet className="h-6 w-6" />}
                 title={`No transactions in ${periodLabel}`}
-                description="Start recording daily expenses or income to see member-wise paid vs spent charts."
+                description="Tap 'Add Entry' to record your first daily expense or income—takes less than 10 seconds."
                 action={
                   <Link
                     href="/transactions/new"
-                    className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+                    className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm"
                   >
                     Record First Transaction
                   </Link>
@@ -327,10 +437,13 @@ export default function DashboardPage() {
               <>
                 <div className="grid gap-4 lg:grid-cols-2">
                   <Card className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-base font-bold">Member Paid vs Allocated Spent</h2>
-                      <Badge tone="primary">
-                        Household Pool: {formatInr(data.householdUnallocatedPool)}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <h2 className="text-base font-bold">Who Paid vs. Who Benefited</h2>
+                        <InfoTooltip text="Blue bar = Paid out of pocket. Green bar = Expenses allocated to that person. Unsplit household expenses appear in the Shared Pool badge." />
+                      </div>
+                      <Badge tone="primary" className="tabular-nums">
+                        Shared Pool: {formatInr(data.householdUnallocatedPool)}
                       </Badge>
                     </div>
                     <div className="h-64 w-full">
@@ -340,10 +453,15 @@ export default function DashboardPage() {
                           <XAxis dataKey="name" fontSize={12} />
                           <YAxis fontSize={12} />
                           <Tooltip />
-                          <Bar dataKey="paid" name="Paid (₹)" fill="#1e3a8a" radius={[6, 6, 0, 0]} />
+                          <Bar
+                            dataKey="paid"
+                            name="Paid (₹)"
+                            fill="#1e3a8a"
+                            radius={[6, 6, 0, 0]}
+                          />
                           <Bar
                             dataKey="spent"
-                            name="Allocated Spent (₹)"
+                            name="Benefited (₹)"
                             fill="#16a34a"
                             radius={[6, 6, 0, 0]}
                           />
@@ -353,7 +471,10 @@ export default function DashboardPage() {
                   </Card>
 
                   <Card className="space-y-4">
-                    <h2 className="text-base font-bold">Category-wise Spending</h2>
+                    <div className="flex items-center gap-1.5">
+                      <h2 className="text-base font-bold">Where Money Went (Categories)</h2>
+                      <InfoTooltip text="Total expenses grouped by category for the selected month." />
+                    </div>
                     <div className="grid items-center gap-4 sm:grid-cols-2">
                       <div className="h-56 w-full">
                         <ResponsiveContainer width="100%" height="100%">
@@ -389,7 +510,9 @@ export default function DashboardPage() {
                               />
                               <span className="truncate font-medium">{cat.name}</span>
                             </div>
-                            <span className="font-semibold">{formatInr(cat.amount)}</span>
+                            <span className="tabular-nums font-semibold">
+                              {formatInr(cat.amount)}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -400,9 +523,12 @@ export default function DashboardPage() {
                 {/* Recent Transactions */}
                 <Card className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-base font-bold">Recent Transactions</h2>
-                    <Link href="/transactions" className="text-xs font-semibold text-primary">
-                      View all →
+                    <h2 className="text-base font-bold">Recent Activity</h2>
+                    <Link
+                      href="/transactions"
+                      className="text-xs font-semibold text-primary hover:underline"
+                    >
+                      View all transactions →
                     </Link>
                   </div>
                   <div className="divide-y divide-border">
@@ -410,19 +536,25 @@ export default function DashboardPage() {
                       <Link
                         key={tx.id}
                         href={`/transactions/${tx.id}`}
-                        className="flex items-center justify-between gap-3 py-3 hover:opacity-85"
+                        className="flex items-center justify-between gap-3 py-3 transition hover:bg-surface-subtle/60 rounded-xl px-2 -mx-2"
                       >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">{tx.description}</p>
-                          <p className="text-xs text-muted">
-                            {formatShortDate(tx.expenseDate)} ·{' '}
-                            {tx.category?.name ?? tx.transactionType}
-                            {tx.paidByName ? ` · Paid by ${tx.paidByName}` : ''}
-                          </p>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className="h-3 w-3 shrink-0 rounded-full"
+                            style={{ backgroundColor: tx.category?.color ?? '#64748b' }}
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">{tx.description}</p>
+                            <p className="text-xs text-muted">
+                              {formatShortDate(tx.expenseDate)} ·{' '}
+                              {tx.category?.name ?? tx.transactionType}
+                              {tx.paidByName ? ` · Paid by ${tx.paidByName}` : ''}
+                            </p>
+                          </div>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                           <p
-                            className={`text-sm font-bold ${
+                            className={`tabular-nums text-sm font-bold ${
                               tx.transactionType === 'INCOME'
                                 ? 'text-success'
                                 : tx.transactionType === 'EXPENSE'
@@ -433,9 +565,7 @@ export default function DashboardPage() {
                             {tx.transactionType === 'INCOME' ? '+' : ''}
                             {formatInr(tx.amount)}
                           </p>
-                          {tx.expenseScope && (
-                            <Badge tone="neutral">{tx.expenseScope}</Badge>
-                          )}
+                          {tx.expenseScope && <Badge tone="neutral">{tx.expenseScope}</Badge>}
                         </div>
                       </Link>
                     ))}

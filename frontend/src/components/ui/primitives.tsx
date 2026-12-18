@@ -1,9 +1,13 @@
-import type {
-  ButtonHTMLAttributes,
-  HTMLAttributes,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
+'use client';
+
+import { HelpCircle } from 'lucide-react';
+import {
+  useState,
+  type ButtonHTMLAttributes,
+  type HTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
 } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -16,17 +20,20 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-primary text-primary-foreground hover:opacity-95 shadow-xs',
-    secondary: 'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100',
-    outline: 'border border-border bg-surface text-foreground hover:bg-slate-50 dark:hover:bg-slate-800',
-    danger: 'bg-danger text-white hover:opacity-95',
+    primary:
+      'bg-primary text-primary-foreground hover:opacity-95 shadow-sm active:scale-[0.99]',
+    secondary:
+      'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700',
+    outline:
+      'border border-border bg-surface text-foreground hover:bg-surface-subtle shadow-2xs',
+    danger: 'bg-danger text-white hover:opacity-95 shadow-sm',
     ghost: 'text-muted hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800',
   };
 
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         className,
       )}
@@ -40,7 +47,10 @@ export function Button({
 export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('rounded-2xl border border-border bg-surface p-5 shadow-xs', className)}
+      className={cn(
+        'rounded-2xl border border-border bg-surface p-5 shadow-xs transition-shadow',
+        className,
+      )}
       {...props}
     >
       {children}
@@ -52,7 +62,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
+        'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted/80 transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
         className,
       )}
       {...props}
@@ -64,7 +74,7 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
   return (
     <select
       className={cn(
-        'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
+        'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
         className,
       )}
       {...props}
@@ -151,5 +161,36 @@ export function AlertBanner({
     <div className={cn('rounded-xl border px-4 py-3 text-sm font-medium', tones[tone])}>
       {message}
     </div>
+  );
+}
+
+/**
+ * Accessible click/hover tooltip so any family member can understand financial terms or buttons.
+ */
+export function InfoTooltip({ text, label }: { text: string; label?: string }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <span className="relative inline-flex items-center">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onBlur={() => setOpen(false)}
+        aria-label={label ?? 'More info'}
+        className="inline-flex cursor-pointer items-center justify-center rounded-full p-0.5 text-muted hover:text-primary focus:outline-none"
+      >
+        <HelpCircle className="h-3.5 w-3.5" />
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          className="absolute bottom-full left-1/2 z-50 mb-2 w-56 -translate-x-1/2 rounded-xl border border-border bg-slate-900 px-3 py-2 text-left text-[11px] font-normal leading-relaxed text-white shadow-lg dark:bg-slate-800"
+        >
+          {text}
+        </span>
+      )}
+    </span>
   );
 }

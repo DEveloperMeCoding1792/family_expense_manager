@@ -1,10 +1,16 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Upload } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Upload,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { AlertBanner, Button, Card, Input, Select } from '@/components/ui/primitives';
+import { AlertBanner, Button, Card, InfoTooltip, Input, Select } from '@/components/ui/primitives';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { getTodayIstDate } from '@/lib/format';
@@ -30,6 +36,12 @@ interface DuplicateCheckResponse {
   }>;
 }
 
+function getYesterdayIstDate(): string {
+  const today = new Date(`${getTodayIstDate()}T00:00:00Z`);
+  today.setUTCDate(today.getUTCDate() - 1);
+  return today.toISOString().slice(0, 10);
+}
+
 export function TransactionForm({ existing }: { existing?: TransactionItem }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -43,9 +55,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
   const [description, setDescription] = useState(existing?.description ?? '');
   const [categoryId, setCategoryId] = useState(existing?.categoryId ?? '');
   const [expenseDate, setExpenseDate] = useState(existing?.expenseDate ?? getTodayIstDate());
-  const [paidByUserId, setPaidByUserId] = useState(
-    existing?.paidByUserId ?? user?.id ?? '',
-  );
+  const [paidByUserId, setPaidByUserId] = useState(existing?.paidByUserId ?? user?.id ?? '');
   const [receivedByUserId, setReceivedByUserId] = useState(
     existing?.receivedByUserId ?? user?.id ?? '',
   );
@@ -85,9 +95,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
   );
   const [incomeSource, setIncomeSource] = useState(existing?.incomeSource ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
-  const [receiptStorageKey, setReceiptStorageKey] = useState(
-    existing?.receiptStorageKey ?? '',
-  );
+  const [receiptStorageKey, setReceiptStorageKey] = useState(existing?.receiptStorageKey ?? '');
 
   const [duplicateWarning, setDuplicateWarning] = useState<DuplicateCheckResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,9 +129,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
     transactionType === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE',
   );
   const effectiveCategoryId =
-    transactionType === 'TRANSFER'
-      ? ''
-      : categoryId || filteredCategories[0]?.id || '';
+    transactionType === 'TRANSFER' ? '' : categoryId || filteredCategories[0]?.id || '';
 
   const handleReceiptUpload = async (file: File) => {
     if (!familyId) return;
@@ -246,38 +252,58 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
     );
   }
 
+  const typeTabs: Array<{
+    type: TransactionType;
+    label: string;
+    hint: string;
+    icon: typeof ArrowUpRight;
+  }> = [
+    { type: 'EXPENSE', label: 'Expense', hint: 'Money spent', icon: ArrowUpRight },
+    { type: 'INCOME', label: 'Income', hint: 'Money received', icon: ArrowDownLeft },
+    { type: 'TRANSFER', label: 'Transfer', hint: 'Move between accounts', icon: ArrowLeftRight },
+  ];
+
   return (
-    <Card className="mx-auto max-w-2xl space-y-5 p-6">
-      <div className="flex flex-wrap gap-2">
-        {(['EXPENSE', 'INCOME', 'TRANSFER'] as TransactionType[]).map((type) => (
-          <button
-            key={type}
-            type="button"
-            disabled={Boolean(existing)}
-            onClick={() => {
-              setTransactionType(type);
-              setCategoryId('');
-            }}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-              transactionType === type
-                ? 'bg-primary text-primary-foreground'
-                : 'border border-border bg-surface text-muted'
-            }`}
-          >
-            {type}
-          </button>
-        ))}
+    <Card className="mx-auto max-w-2xl space-y-6 p-5 sm:p-7">
+      {/* Type Selector */}
+      <div className="grid grid-cols-3 gap-2">
+        {typeTabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = transactionType === tab.type;
+          return (
+            <button
+              key={tab.type}
+              type="button"
+              disabled={Boolean(existing)}
+              onClick={() => {
+                setTransactionType(tab.type);
+                setCategoryId('');
+              }}
+              className={`flex cursor-pointer flex-col items-center gap-1 rounded-2xl border p-3 text-center transition ${
+                active
+                  ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                  : 'border-border bg-surface-subtle text-muted hover:text-foreground'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span className="text-xs font-bold">{tab.label}</span>
+              <span className={`text-[10px] ${active ? 'opacity-85' : 'text-muted'}`}>
+                {tab.hint}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {error && <AlertBanner tone="error" message={error} />}
 
       {duplicateWarning && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-200">
           <div className="flex items-center gap-2 font-semibold">
-            <AlertTriangle className="h-4 w-4" />
-            Possible duplicate transaction detected (you can still save if intentional):
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            Looks similar to an entry already recorded (you can still save if intentional):
           </div>
-          <ul className="mt-1 list-disc pl-5">
+          <ul className="mt-1.5 list-disc pl-5">
             {duplicateWarning.matches.map((m) => (
               <li key={m.id}>
                 {m.expenseDate} — {m.description} (₹{m.amount})
@@ -287,126 +313,166 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
         </div>
       )}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+        {/* Step 1: Amount, Description & Date */}
+        <div className="space-y-4 rounded-2xl border border-border bg-surface-subtle/50 p-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-primary">
+            1. Amount & Details
+          </p>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Amount (₹ INR)</label>
+              <Input
+                required
+                type="number"
+                step="0.01"
+                min="0.01"
+                className="tabular-nums text-lg font-bold"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                onBlur={() => void handleCheckDuplicate()}
+              />
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-xs font-semibold">Date</label>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setExpenseDate(getTodayIstDate())}
+                    className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExpenseDate(getYesterdayIstDate())}
+                    className="rounded-md bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  >
+                    Yesterday
+                  </button>
+                </div>
+              </div>
+              <Input
+                required
+                type="date"
+                value={expenseDate}
+                onChange={(e) => setExpenseDate(e.target.value)}
+              />
+            </div>
+          </div>
+
           <div>
-            <label className="mb-1.5 block text-xs font-semibold">Amount (₹ INR)</label>
+            <label className="mb-1.5 block text-xs font-semibold">What was this for?</label>
             <Input
               required
-              type="number"
-              step="0.01"
-              min="0.01"
-              placeholder="2000.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              placeholder={
+                transactionType === 'INCOME'
+                  ? 'e.g. Monthly salary / Rental income'
+                  : transactionType === 'TRANSFER'
+                    ? 'e.g. ATM cash withdrawal / Bank transfer'
+                    : 'e.g. Groceries from DMart / Mother medicine'
+              }
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
               onBlur={() => void handleCheckDuplicate()}
             />
           </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold">Date</label>
-            <Input
-              required
-              type="date"
-              value={expenseDate}
-              onChange={(e) => setExpenseDate(e.target.value)}
-            />
-          </div>
-        </div>
 
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold">Description</label>
-          <Input
-            required
-            placeholder={
-              transactionType === 'INCOME'
-                ? 'Monthly salary / Rental income'
-                : 'Groceries / Medicine / Electricity bill'
-            }
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            onBlur={() => void handleCheckDuplicate()}
-          />
-        </div>
-
-        {transactionType !== 'TRANSFER' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold">Category</label>
-              <Select
-                required
-                value={effectiveCategoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-              >
-                <option value="">Select category</option>
-                {filteredCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            {transactionType === 'EXPENSE' ? (
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold">Paid By</label>
-                <Select
-                  value={paidByUserId}
-                  onChange={(e) => setPaidByUserId(e.target.value)}
-                >
-                  {members.map((m) => (
-                    <option key={m.userId} value={m.userId}>
-                      {m.user.fullName}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            ) : (
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold">Received By</label>
-                <Select
-                  value={receivedByUserId}
-                  onChange={(e) => setReceivedByUserId(e.target.value)}
-                >
-                  {members.map((m) => (
-                    <option key={m.userId} value={m.userId}>
-                      {m.user.fullName}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            )}
-          </div>
-        )}
-
-        {transactionType === 'INCOME' && (
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold">Income Source (optional)</label>
-            <Input
-              placeholder="Employer / Tenant / Bank Interest"
-              value={incomeSource}
-              onChange={(e) => setIncomeSource(e.target.value)}
-            />
-          </div>
-        )}
-
-        {transactionType === 'EXPENSE' && (
-          <div className="space-y-4 rounded-xl border border-border p-4">
+          {transactionType !== 'TRANSFER' && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold">Expense Scope</label>
+                <label className="mb-1.5 block text-xs font-semibold">Category</label>
+                <Select
+                  required
+                  value={effectiveCategoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                >
+                  <option value="">Select category</option>
+                  {filteredCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              {transactionType === 'EXPENSE' ? (
+                <div>
+                  <label className="mb-1.5 flex items-center gap-1 text-xs font-semibold">
+                    Who paid out-of-pocket?
+                    <InfoTooltip text="Pick the family member who actually paid the money (even if someone else is typing it in)." />
+                  </label>
+                  <Select
+                    value={paidByUserId}
+                    onChange={(e) => setPaidByUserId(e.target.value)}
+                  >
+                    {members.map((m) => (
+                      <option key={m.userId} value={m.userId}>
+                        {m.user.fullName}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              ) : (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold">Received By</label>
+                  <Select
+                    value={receivedByUserId}
+                    onChange={(e) => setReceivedByUserId(e.target.value)}
+                  >
+                    {members.map((m) => (
+                      <option key={m.userId} value={m.userId}>
+                        {m.user.fullName}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+            </div>
+          )}
+
+          {transactionType === 'INCOME' && (
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Income Source (optional)</label>
+              <Input
+                placeholder="Employer / Tenant / Bank Interest"
+                value={incomeSource}
+                onChange={(e) => setIncomeSource(e.target.value)}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Step 2: Who Benefited */}
+        {transactionType === 'EXPENSE' && (
+          <div className="space-y-4 rounded-2xl border border-border bg-surface-subtle/50 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-primary">
+              2. Who Was This Expense For?
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 flex items-center gap-1 text-xs font-semibold">
+                  Expense Scope
+                  <InfoTooltip text="Choose Household if it is for the home/family, or Personal if it belongs to one specific member." />
+                </label>
                 <Select
                   value={expenseScope}
                   onChange={(e) => setExpenseScope(e.target.value as ExpenseScope)}
                 >
-                  <option value="HOUSEHOLD">Household</option>
-                  <option value="PERSONAL">Personal</option>
+                  <option value="HOUSEHOLD">Whole Household</option>
+                  <option value="PERSONAL">Specific Person (Personal)</option>
                 </Select>
               </div>
 
               {expenseScope === 'PERSONAL' ? (
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold">
-                    Beneficiary (Who this was for)
+                  <label className="mb-1.5 flex items-center gap-1 text-xs font-semibold">
+                    Beneficiary (Who benefited?)
+                    <InfoTooltip text="Example: If Brother paid for Mother's medicine, select Mother here so reports stay accurate." />
                   </label>
                   <Select
                     value={personalBeneficiaryUserId}
@@ -421,8 +487,9 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
                 </div>
               ) : (
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold">
-                    Household Allocation Method
+                  <label className="mb-1.5 flex items-center gap-1 text-xs font-semibold">
+                    How should this count in reports?
+                    <InfoTooltip text="Shared Pool keeps it under family expenses without splitting; Split Equally divides it evenly among members." />
                   </label>
                   <Select
                     value={householdSplitMode}
@@ -439,7 +506,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
             </div>
 
             {expenseScope === 'HOUSEHOLD' && householdSplitMode === 'CUSTOM' && (
-              <div className="space-y-2">
+              <div className="space-y-2 rounded-xl border border-border bg-surface p-3">
                 <p className="text-xs font-semibold text-muted">
                   Enter exact INR amounts per member (must sum to ₹{amount || '0.00'})
                 </p>
@@ -451,7 +518,7 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
                         type="number"
                         step="0.01"
                         min="0"
-                        className="w-28"
+                        className="w-28 tabular-nums"
                         placeholder="0.00"
                         value={customAllocations[m.userId] ?? ''}
                         onChange={(e) =>
@@ -469,43 +536,33 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold">Payment Method</label>
-            <Select
-              value={paymentMethodId}
-              onChange={(e) => setPaymentMethodId(e.target.value)}
-            >
-              <option value="">Optional</option>
-              {paymentMethods.map((pm) => (
-                <option key={pm.id} value={pm.id}>
-                  {pm.name}
-                </option>
-              ))}
-            </Select>
-          </div>
+        {/* Step 3: Payment, Privacy & Receipt */}
+        <div className="space-y-4 rounded-2xl border border-border bg-surface-subtle/50 p-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-primary">
+            3. Payment Method, Privacy & Receipt
+          </p>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold">
-              {transactionType === 'TRANSFER' ? 'From Account' : 'Account'}
-            </label>
-            <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-              <option value="">Optional</option>
-              {accounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  {acc.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          {transactionType === 'TRANSFER' ? (
+          <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold">To Account</label>
+              <label className="mb-1.5 block text-xs font-semibold">Payment Method</label>
               <Select
-                value={destinationAccountId}
-                onChange={(e) => setDestinationAccountId(e.target.value)}
+                value={paymentMethodId}
+                onChange={(e) => setPaymentMethodId(e.target.value)}
               >
+                <option value="">Optional</option>
+                {paymentMethods.map((pm) => (
+                  <option key={pm.id} value={pm.id}>
+                    {pm.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">
+                {transactionType === 'TRANSFER' ? 'From Account' : 'Account Label'}
+              </label>
+              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                 <option value="">Optional</option>
                 {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
@@ -514,79 +571,99 @@ export function TransactionForm({ existing }: { existing?: TransactionItem }) {
                 ))}
               </Select>
             </div>
-          ) : (
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold">Privacy Visibility</label>
-              <Select
-                value={visibility}
-                onChange={(e) => setVisibility(e.target.value as TransactionVisibility)}
-              >
-                <option value="FAMILY">Family (All Members)</option>
-                <option value="PRIVATE">Private (Owner / Payer / Admin)</option>
-                <option value="SELECTED_MEMBERS">Selected Members</option>
-              </Select>
+
+            {transactionType === 'TRANSFER' ? (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold">To Account</label>
+                <Select
+                  value={destinationAccountId}
+                  onChange={(e) => setDestinationAccountId(e.target.value)}
+                >
+                  <option value="">Optional</option>
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            ) : (
+              <div>
+                <label className="mb-1.5 flex items-center gap-1 text-xs font-semibold">
+                  Who can see this?
+                  <InfoTooltip text="Family = everyone. Private = only you, payer, and family admin. Selected = only members you pick." />
+                </label>
+                <Select
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value as TransactionVisibility)}
+                >
+                  <option value="FAMILY">Everyone in Family</option>
+                  <option value="PRIVATE">Private (Only Me / Admin)</option>
+                  <option value="SELECTED_MEMBERS">Selected Members Only</option>
+                </Select>
+              </div>
+            )}
+          </div>
+
+          {visibility === 'SELECTED_MEMBERS' && (
+            <div className="space-y-2 rounded-xl border border-border bg-surface p-3">
+              <p className="text-xs font-semibold">Select members who can view this entry:</p>
+              <div className="flex flex-wrap gap-3">
+                {members.map((m) => (
+                  <label key={m.userId} className="flex items-center gap-1.5 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={visibleToUserIds.includes(m.userId)}
+                      onChange={(e) =>
+                        setVisibleToUserIds((prev) =>
+                          e.target.checked
+                            ? [...prev, m.userId]
+                            : prev.filter((id) => id !== m.userId),
+                        )
+                      }
+                    />
+                    {m.user.fullName}
+                  </label>
+                ))}
+              </div>
             </div>
           )}
-        </div>
 
-        {visibility === 'SELECTED_MEMBERS' && (
-          <div className="space-y-2 rounded-xl border border-border p-3">
-            <p className="text-xs font-semibold">Select members who can view this entry:</p>
-            <div className="flex flex-wrap gap-3">
-              {members.map((m) => (
-                <label key={m.userId} className="flex items-center gap-1.5 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={visibleToUserIds.includes(m.userId)}
-                    onChange={(e) =>
-                      setVisibleToUserIds((prev) =>
-                        e.target.checked
-                          ? [...prev, m.userId]
-                          : prev.filter((id) => id !== m.userId),
-                      )
-                    }
-                  />
-                  {m.user.fullName}
-                </label>
-              ))}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Notes (optional)</label>
+              <Input
+                placeholder="Any extra context..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Receipt Photo / PDF</label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-surface px-3.5 py-2.5 text-xs font-medium text-muted hover:border-primary hover:text-primary">
+                <Upload className="h-4 w-4 shrink-0" />
+                <span className="truncate">
+                  {uploading
+                    ? 'Uploading receipt...'
+                    : receiptStorageKey
+                      ? 'Receipt attached ✓'
+                      : 'Attach receipt (JPEG/PNG/PDF)'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleReceiptUpload(file);
+                  }}
+                />
+              </label>
             </div>
           </div>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold">Notes (optional)</label>
-            <Input
-              placeholder="Extra details..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold">Receipt Attachment</label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border px-3.5 py-2.5 text-xs font-medium text-muted hover:border-primary">
-              <Upload className="h-4 w-4" />
-              <span>
-                {uploading
-                  ? 'Uploading...'
-                  : receiptStorageKey
-                    ? 'Receipt attached ✓'
-                    : 'Upload receipt (JPEG/PNG/PDF)'}
-              </span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleReceiptUpload(file);
-                }}
-              />
-            </label>
-          </div>
         </div>
 
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex justify-end gap-3 pt-1">
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
           </Button>
