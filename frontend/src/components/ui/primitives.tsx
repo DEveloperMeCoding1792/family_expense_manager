@@ -28,12 +28,12 @@ export function Button({
 }) {
   const variants: Record<ButtonVariant, string> = {
     primary:
-      'bg-primary text-primary-foreground hover:opacity-95 shadow-sm active:scale-[0.99]',
+      'bg-primary text-primary-foreground hover:brightness-110 shadow-sm active:scale-[0.99]',
     secondary:
       'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700',
     outline:
       'border border-border bg-surface text-foreground hover:bg-surface-subtle shadow-2xs',
-    danger: 'bg-danger text-white hover:opacity-95 shadow-sm',
+    danger: 'bg-danger text-white hover:brightness-110 shadow-sm',
     ghost: 'text-muted hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800',
   };
 
@@ -57,7 +57,7 @@ export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivEl
   return (
     <div
       className={cn(
-        'rounded-2xl border border-border bg-surface p-5 shadow-xs transition-shadow',
+        'rounded-2xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-14px_rgba(15,23,42,0.08)] transition-all',
         className,
       )}
       {...props}
@@ -71,7 +71,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted/80 transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
+        'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted/75 transition focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/15',
         className,
       )}
       {...props}
@@ -83,13 +83,51 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
   return (
     <select
       className={cn(
-        'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
+        'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground transition focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/15',
         className,
       )}
       {...props}
     >
       {children}
     </select>
+  );
+}
+
+export function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+  description,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  description?: string;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle/60 px-3.5 py-2.5 transition hover:border-primary/30">
+      <div className="min-w-0">
+        <span className="block text-sm font-medium">{label}</span>
+        {description && <span className="block text-xs text-muted">{description}</span>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+          checked ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-700',
+        )}
+      >
+        <span
+          className={cn(
+            'inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform',
+            checked ? 'translate-x-6' : 'translate-x-1',
+          )}
+        />
+      </button>
+    </label>
   );
 }
 
@@ -105,15 +143,15 @@ export function Badge({
   const tones = {
     neutral: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
     primary: 'bg-primary/10 text-primary',
-    success: 'bg-success/10 text-success',
-    danger: 'bg-danger/10 text-danger',
+    success: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+    danger: 'bg-red-500/12 text-red-700 dark:text-red-300',
     warning: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold',
         tones[tone],
         className,
       )}
@@ -193,8 +231,8 @@ export function AlertBanner({
 }) {
   const tones = {
     info: 'border-primary/30 bg-primary/10 text-primary',
-    success: 'border-success/30 bg-success/10 text-success',
-    error: 'border-danger/30 bg-danger/10 text-danger',
+    success: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    error: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
     warning: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
   };
 

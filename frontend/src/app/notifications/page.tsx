@@ -11,6 +11,7 @@ import {
   Card,
   CardListSkeleton,
   Input,
+  ToggleSwitch,
 } from '@/components/ui/primitives';
 import { apiRequest } from '@/lib/api-client';
 import { requestBrowserFcmToken } from '@/lib/firebase-client';
@@ -322,73 +323,73 @@ export default function NotificationsPage() {
           <Card className="space-y-4">
             <h2 className="text-base font-bold">Preferences & Daily Schedule</h2>
             <form onSubmit={(e) => void handleSavePreferences(e)} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50">
+                  <ToggleSwitch
                     checked={prefsState.pushEnabled}
-                    onChange={(e) =>
-                      setPrefsState({ ...prefsState, pushEnabled: e.target.checked })
+                    onChange={(next) =>
+                      setPrefsState({ ...prefsState, pushEnabled: next })
                     }
+                    label="Push notifications"
+                    description="Browser & PWA alerts"
                   />
-                  Push notifications
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50">
+                  <ToggleSwitch
                     checked={prefsState.emailEnabled}
-                    onChange={(e) =>
-                      setPrefsState({ ...prefsState, emailEnabled: e.target.checked })
+                    onChange={(next) =>
+                      setPrefsState({ ...prefsState, emailEnabled: next })
                     }
+                    label="Email notifications"
+                    description="Resend email summaries"
                   />
-                  Email notifications
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50">
+                  <ToggleSwitch
                     checked={prefsState.dailyReminderEnabled}
-                    onChange={(e) =>
-                      setPrefsState({ ...prefsState, dailyReminderEnabled: e.target.checked })
+                    onChange={(next) =>
+                      setPrefsState({ ...prefsState, dailyReminderEnabled: next })
                     }
+                    label="Daily expense reminder"
+                    description="Evening entry prompt"
                   />
-                  Daily expense reminder
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50">
+                  <ToggleSwitch
                     checked={prefsState.budgetAlertsEnabled}
-                    onChange={(e) =>
-                      setPrefsState({ ...prefsState, budgetAlertsEnabled: e.target.checked })
+                    onChange={(next) =>
+                      setPrefsState({ ...prefsState, budgetAlertsEnabled: next })
                     }
+                    label="Budget threshold alerts"
+                    description="80% & 100% warnings"
                   />
-                  Budget threshold alerts
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50">
+                  <ToggleSwitch
                     checked={prefsState.monthlyReportAlertsEnabled}
-                    onChange={(e) =>
+                    onChange={(next) =>
                       setPrefsState({
                         ...prefsState,
-                        monthlyReportAlertsEnabled: e.target.checked,
+                        monthlyReportAlertsEnabled: next,
                       })
                     }
+                    label="Monthly report alerts"
+                    description="1st-of-month PDF notices"
                   />
-                  Monthly report notifications
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50">
+                  <ToggleSwitch
                     checked={prefsState.familyActivityAlertsEnabled}
-                    onChange={(e) =>
+                    onChange={(next) =>
                       setPrefsState({
                         ...prefsState,
-                        familyActivityAlertsEnabled: e.target.checked,
+                        familyActivityAlertsEnabled: next,
                       })
                     }
+                    label="Family activity alerts"
+                    description="Invites & member updates"
                   />
-                  Family activity alerts
-                </label>
+                </div>
               </div>
 
               <div className="space-y-2">

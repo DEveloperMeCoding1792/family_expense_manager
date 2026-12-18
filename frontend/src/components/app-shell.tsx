@@ -28,7 +28,23 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
 import { GuidedTour, hasSeenTour } from './guided-tour';
-import { Badge, Button, Select, Skeleton } from './ui/primitives';
+import { Skeleton } from './ui/primitives';
+
+const PAGE_TITLES: Array<{ prefix: string; title: string }> = [
+  { prefix: '/dashboard', title: 'Home Dashboard' },
+  { prefix: '/transactions/new', title: 'Add Transaction' },
+  { prefix: '/transactions', title: 'Transactions Ledger' },
+  { prefix: '/reports', title: 'Monthly Reports' },
+  { prefix: '/analytics', title: 'Spending Analytics' },
+  { prefix: '/budgets', title: 'Monthly Budgets' },
+  { prefix: '/recurring', title: 'Recurring Bills' },
+  { prefix: '/families', title: 'Family & Invites' },
+  { prefix: '/categories', title: 'Categories' },
+  { prefix: '/accounts', title: 'Accounts & Payment Methods' },
+  { prefix: '/notifications', title: 'Reminders & Alerts' },
+  { prefix: '/settings', title: 'Settings & PWA' },
+  { prefix: '/admin', title: 'Platform Admin' },
+];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -64,9 +80,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (isLoading || !user) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4 p-6">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-48 w-full" />
+      <div className="mx-auto max-w-6xl space-y-5 p-6">
+        <Skeleton className="h-14 w-full" />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Skeleton className="h-32 sm:col-span-2" />
+          <Skeleton className="h-32" />
+        </div>
+        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
@@ -112,6 +132,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     { href: '/settings', label: 'Settings', icon: Settings },
   ];
 
+  const currentPageTitle =
+    PAGE_TITLES.find((entry) => pathname.startsWith(entry.prefix))?.title ?? 'Family Expense';
+
   const initials = user.fullName
     .split(' ')
     .map((p) => p[0])
@@ -121,67 +144,82 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
-      {/* Desktop Sidebar */}
+      {/* Desktop Deep Navy Fintech Sidebar */}
       <aside
         className={cn(
-          'hidden md:flex flex-col border-r border-border bg-surface transition-all duration-200',
-          collapsed ? 'w-20' : 'w-68',
+          'hidden md:flex shrink-0 flex-col border-r border-slate-800/40 bg-[#0b1739] text-slate-200 transition-all duration-200',
+          collapsed ? 'w-[76px]' : 'w-64',
         )}
       >
-        <div className="flex items-center justify-between border-b border-border px-4 py-4">
-          <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+        {/* Brand + Collapse Toggle */}
+        <div
+          className={cn(
+            'border-b border-white/10 px-3 py-4',
+            collapsed
+              ? 'flex flex-col items-center gap-2'
+              : 'flex items-center justify-between px-4',
+          )}
+        >
+          <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
               <Wallet className="h-5 w-5" />
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <span className="block truncate text-sm font-bold tracking-tight">
+                <span className="block truncate text-sm font-bold tracking-tight text-white">
                   Family Expense
                 </span>
-                <span className="block text-[10px] font-medium text-muted">INR (₹) Ledger</span>
+                <span className="block text-[10px] font-medium text-blue-200/75">
+                  INR (₹) Ledger
+                </span>
               </div>
             )}
           </Link>
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="rounded-lg p-1.5 text-muted hover:bg-slate-100 dark:hover:bg-slate-800"
-            aria-label="Toggle sidebar"
+            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
         </div>
 
+        {/* Family Switcher (Expanded) */}
         {!collapsed && families.length > 0 && (
-          <div className="border-b border-border bg-surface-subtle/60 p-3">
+          <div className="border-b border-white/10 p-3.5">
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-blue-200/70">
                 Active Family
               </label>
               {activeFamily && (
-                <Badge tone={activeFamily.myRole === 'ADMIN' ? 'primary' : 'neutral'}>
+                <span className="rounded-full bg-blue-500/25 px-2 py-0.5 text-[10px] font-semibold text-blue-200">
                   {activeFamily.myRole}
-                </Badge>
+                </span>
               )}
             </div>
-            <Select
+            <select
+              aria-label="Active Family"
               value={activeFamily?.id ?? ''}
               onChange={(e) => setActiveFamilyId(e.target.value)}
+              className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-white focus:border-blue-400 focus:outline-none"
             >
               {families.map((f) => (
-                <option key={f.id} value={f.id}>
+                <option key={f.id} value={f.id} className="bg-slate-900 text-white">
                   {f.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </div>
         )}
 
-        <nav className="flex-1 space-y-4 overflow-y-auto p-3">
+        {/* Navigation Links */}
+        <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-4">
           {navSections.map((section) => (
             <div key={section.label} className="space-y-1">
               {!collapsed && (
-                <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted/80">
+                <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   {section.label}
                 </p>
               )}
@@ -198,11 +236,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                     href={item.href}
                     title={collapsed ? item.label : undefined}
                     className={cn(
-                      'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all',
+                      'flex items-center rounded-xl transition-all',
+                      collapsed
+                        ? 'mx-auto h-10 w-10 justify-center'
+                        : 'gap-3 px-3 py-2 text-[13px] font-medium',
                       active
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-muted hover:bg-slate-100 hover:text-foreground dark:hover:bg-slate-800',
-                      isTourHighlighted && 'ring-2 ring-primary ring-offset-2 ring-offset-surface',
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:bg-white/10 hover:text-white',
+                      isTourHighlighted && 'ring-2 ring-amber-400 ring-offset-2 ring-offset-[#0b1739]',
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
@@ -214,55 +255,135 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
 
-        <div className="border-t border-border p-3 space-y-2.5">
+        {/* Bottom Actions — Cleanly stacked when collapsed so ZERO overflow! */}
+        <div
+          className={cn(
+            'border-t border-white/10 p-3',
+            collapsed ? 'flex flex-col items-center gap-2' : 'space-y-2.5',
+          )}
+        >
           <button
             type="button"
             onClick={() => setTourOpen(true)}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-primary/25 bg-primary-soft/60 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/15 dark:bg-primary/10"
+            title="Take App Tour"
+            className={cn(
+              'flex cursor-pointer items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/15 text-xs font-semibold text-blue-200 transition hover:bg-blue-500/25',
+              collapsed ? 'h-10 w-10' : 'w-full gap-2 px-3 py-2',
+            )}
           >
             <Compass className="h-4 w-4 shrink-0" />
             {!collapsed && <span>Take App Tour</span>}
           </button>
 
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-xs font-medium text-muted hover:text-foreground"
-            >
-              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              {!collapsed && (darkMode ? 'Light' : 'Dark')}
-            </button>
-            <Button
-              variant="ghost"
-              className="px-2.5 py-2 text-xs"
-              onClick={() => void logout()}
-              title="Sign out"
-            >
-              <LogOut className="h-4 w-4" />
-            </Button>
-          </div>
-
-          {!collapsed && (
-            <div className="flex items-center gap-2.5 rounded-xl bg-surface-subtle px-2.5 py-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
-                {initials || 'U'}
+          {collapsed ? (
+            <>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={darkMode ? 'Switch to Light theme' : 'Switch to Dark theme'}
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-white/15 text-slate-300 hover:bg-white/10 hover:text-white"
+              >
+                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                title="Sign out"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-slate-300 hover:bg-red-500/20 hover:text-red-200"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+                >
+                  {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  <span>{darkMode ? 'Light' : 'Dark'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  title="Sign out"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-white/15 text-slate-300 hover:bg-red-500/20 hover:text-red-200"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
               </div>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold">{user.fullName}</p>
-                <p className="truncate text-[10px] text-muted">{user.email}</p>
+              <div className="flex items-center gap-2.5 rounded-xl bg-white/8 px-2.5 py-2">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-500 text-xs font-bold text-white">
+                  {initials || 'U'}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-white">{user.fullName}</p>
+                  <p className="truncate text-[10px] text-slate-400">{user.email}</p>
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
       </aside>
 
-      {/* Main Content */}
-      <div className="flex flex-1 flex-col pb-24 md:pb-0">
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
+        {/* Desktop Top Header Bar */}
+        <header className="sticky top-0 z-30 hidden h-16 items-center justify-between border-b border-border bg-surface/90 px-6 backdrop-blur-md md:flex">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-bold tracking-tight">{currentPageTitle}</span>
+            {activeFamily && (
+              <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                {activeFamily.name}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-subtle px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary/40"
+            >
+              <Compass className="h-3.5 w-3.5 text-primary" />
+              App Tour
+            </button>
+            <Link
+              href="/transactions/new"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm hover:brightness-110"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Entry
+            </Link>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-border text-muted hover:text-foreground"
+            >
+              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <Link
+              href="/settings"
+              className="flex items-center gap-2 rounded-xl border border-border bg-surface-subtle px-2.5 py-1 text-xs font-semibold hover:border-primary/40"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
+                {initials || 'U'}
+              </span>
+              <span className="max-w-[110px] truncate">{user.fullName.split(' ')[0]}</span>
+            </Link>
+          </div>
+        </header>
+
         {/* Mobile Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-surface/95 px-4 py-3 backdrop-blur-sm md:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-surface/95 px-4 py-3 backdrop-blur-md md:hidden">
           <div className="flex items-center gap-2 min-w-0">
-            <Link href="/dashboard" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <Link
+              href="/dashboard"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0b1739] text-white"
+            >
               <Wallet className="h-4 w-4" />
             </Link>
             <div className="min-w-0">
@@ -291,7 +412,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setTourOpen(true)}
-              className="inline-flex items-center gap-1 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 py-1.5 text-[11px] font-semibold text-primary dark:bg-primary/15"
+              className="inline-flex items-center gap-1 rounded-xl border border-primary/25 bg-primary/10 px-2.5 py-1.5 text-[11px] font-semibold text-primary"
             >
               <Compass className="h-3.5 w-3.5" />
               Tour
@@ -318,7 +439,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-border bg-surface/95 px-2 py-2 backdrop-blur-sm md:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-border bg-surface/95 px-2 py-2 backdrop-blur-md md:hidden">
         {mobileNav.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
