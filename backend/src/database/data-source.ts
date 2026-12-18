@@ -1,8 +1,13 @@
+import { existsSync } from 'node:fs';
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { DATABASE_ENTITIES } from './entities/index.js';
 import { InitialSchema1700000000000 } from './migrations/1700000000000-InitialSchema.js';
 import { AddGoogleAuthToUsers1700000000001 } from './migrations/1700000000001-AddGoogleAuthToUsers.js';
+
+if (existsSync('.env') && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile('.env');
+}
 
 const databaseUrl =
   process.env.DATABASE_URL ??
@@ -17,5 +22,3 @@ export const AppDataSource = new DataSource({
   synchronize: false,
   ssl: useSsl ? { rejectUnauthorized: false } : false,
 });
-
-export default AppDataSource;
