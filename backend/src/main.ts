@@ -16,7 +16,10 @@ async function bootstrap() {
 
   app.use(helmet());
   app.enableCors({
-    origin: frontendUrl.split(',').map((origin) => origin.trim()),
+    origin: frontendUrl
+      .split(',')
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
     credentials: true,
   });
 
